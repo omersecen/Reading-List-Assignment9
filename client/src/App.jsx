@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { createAuthor, deleteAuthor, listAuthors } from './api/authors.js';
+import AuthorPanel from './components/AuthorPanel.jsx';
 import { createBook, deleteBook, getStats, listBooks, replaceBook, updateBook } from './api/books.js';
 import BookFilters from './components/BookFilters.jsx';
 import BookForm from './components/BookForm.jsx';
@@ -14,6 +16,8 @@ export default function App() {
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
   const [statsResult, setStatsResult] = useState(null);
+  const [authorRevision, setAuthorRevision] = useState(0);
+  const [authorsResult, setAuthorsResult] = useState(null);
   const [editing, setEditing] = useState(null);
   const [formVersion, setFormVersion] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -21,6 +25,8 @@ export default function App() {
   const loading = result?.filters !== filters || result?.revision !== revision;
   const books = result?.filters === filters ? result.books : [];
   const listError = loading ? '' : result.error;
+  const authors = authorsResult?.authors ?? [];
+  const authorsLoading = authorsResult?.revision !== authorRevision;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,6 +66,29 @@ export default function App() {
     return () => controller.abort();
   }, [revision]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    async function load() {
+      try {
+        const authors = await listAuthors(signal);
+        if (!signal.aborted) setAuthorsResult({ revision: authorRevision, authors, error: null });
+      } catch (error) {
+        if (!signal.aborted && error.name !== 'AbortError') {
+          setAuthorsResult({ revision: authorRevision, authors: [], error });
+        }
+      }
+    }
+
+    load();
+    return () => controller.abort();
+  }, [authorRevision]);
+
+  function refreshAuthors() {
+    setAuthorRevision((current) => current + 1);
+  }
+
   function refresh() {
     setRevision((current) => current + 1);
   }
@@ -72,6 +101,16 @@ export default function App() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function addAuthor(fields) {
+    await saveChange(() => createAuthor(fields));
+    refreshAuthors();
+  }
+
+  async function removeAuthor(id) {
+    await saveChange(() => deleteAuthor(id));
+    refreshAuthors();
   }
 
   async function saveForm(fields) {
@@ -142,13 +181,25 @@ export default function App() {
               saving={saving || loading}
             />
           </section>
-          <BookForm
-            key={`${editing?.id ?? 'new'}-${formVersion}`}
-            book={editing}
-            saving={saving}
-            onSave={saveForm}
-            onCancel={() => setEditing(null)}
-          />
+          <div className="side-panel">
+            <BookForm
+              key={`${editing?.id ?? 'new'}-${formVersion}`}
+              book={editing}
+              authors={authors}
+              saving={saving}
+              onSave={saveForm}
+              onCancel={() => setEditing(null)}
+            />
+            <AuthorPanel
+              authors={authors}
+              error={authorsLoading ? null : authorsResult?.error}
+              loading={authorsLoading}
+              saving={saving}
+              onAdd={addAuthor}
+              onDelete={removeAuthor}
+              onRetry={refreshAuthors}
+            />
+          </div>
         </div>
       </main>
     </>

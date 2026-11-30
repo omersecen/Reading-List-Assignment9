@@ -4,8 +4,8 @@ import ErrorMessage from './ErrorMessage.jsx';
 
 const blankBook = { title: '', author: '', year: '', genre: '', read: false, rating: '' };
 
-export default function BookForm({ book, saving, onSave, onCancel }) {
-  const [draft, setDraft] = useState(() => book ? { ...book, rating: book.rating ?? '' } : blankBook);
+export default function BookForm({ book, authors, saving, onSave, onCancel }) {
+  const [draft, setDraft] = useState(() => book ? { ...book, author: book.author?.id ?? '', rating: book.rating ?? '' } : blankBook);
   const [error, setError] = useState(null);
   const titleInput = useRef(null);
 
@@ -39,7 +39,10 @@ export default function BookForm({ book, saving, onSave, onCancel }) {
           </label>
           <label>
             Author
-            <input value={draft.author} onChange={(event) => change('author', event.target.value)} required maxLength={100} />
+            <select value={draft.author} onChange={(event) => change('author', event.target.value)} required>
+              <option value="" disabled>Choose an author</option>
+              {authors.map((author) => <option key={author.id} value={author.id}>{author.name}</option>)}
+            </select>
           </label>
           <div className="form-grid">
             <label>

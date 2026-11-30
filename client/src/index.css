@@ -135,3 +135,9 @@ input, select, .button {
   .book { flex-wrap: wrap; }
   .book-actions { width: 100%; }
 }
+
+.side-panel { display: grid; gap: 16px; min-width: 0; }
+.author-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.author-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.author-list span { overflow-wrap: anywhere; }
+.author-status, .author-status .button, .side-panel > section > .form-error { margin-top: 10px; }
