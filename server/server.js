@@ -1,3 +1,4 @@
+import { connectDatabase } from './database.js';
 import express from 'express';
 import cors from 'cors';
 import { createBook, deleteBook, findBook, getStats, queryBooks, updateBook } from './booksStore.js';
@@ -79,6 +80,12 @@ app.use((error, req, res, next) => {
   return res.status(500).json({ error: 'Something went wrong' });
 });
 
-app.listen(port, () => {
-  console.log(`Reading List API listening on http://localhost:${port}`);
-});
+try {
+  await connectDatabase();
+  app.listen(port, () => {
+    console.log(`Reading List API listening on http://localhost:${port}`);
+  });
+} catch (error) {
+  console.error('Could not connect to MongoDB:', error.message);
+  process.exit(1);
+}
