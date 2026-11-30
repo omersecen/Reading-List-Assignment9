@@ -1,12 +1,14 @@
-import { requestJson } from './request.js';
+import { request, requestJson } from './request.js';
 
-export function listBooks(filters, signal) {
+export async function listBooks(filters, signal) {
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(filters)) {
     if (value !== '' && value !== undefined) query.set(name, value);
   }
   const search = query.toString();
-  return requestJson(search ? `/books?${search}` : '/books', { signal });
+  const response = await request(search ? `/books?${search}` : '/books', { signal });
+  const books = await response.json();
+  return { books, total: Number(response.headers.get('X-Total-Count')) };
 }
 
 export function getStats(signal) {

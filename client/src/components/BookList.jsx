@@ -1,6 +1,6 @@
 import { genres } from '../genres.js';
 
-export default function BookList({ books, loading, error, page, pageSize, onPageChange, onRetry, onEdit, onToggle, onRate, onDelete, saving }) {
+export default function BookList({ books, loading, error, page, pageCount, onPageChange, onRetry, onEdit, onToggle, onRate, onDelete, saving }) {
   return (
     <>
       {loading && <p className="notice" role="status">Loading books…</p>}
@@ -45,13 +45,11 @@ export default function BookList({ books, loading, error, page, pageSize, onPage
           ))}
         </ul>
       )}
-      {(page > 1 || books.length === pageSize) && (
-        <nav className="pager" aria-label="Book pages">
-          <button type="button" className="button" disabled={page === 1 || loading} onClick={() => onPageChange(page - 1)}>Previous</button>
-          <span>Page {page}</span>
-          <button type="button" className="button" disabled={books.length < pageSize || loading} onClick={() => onPageChange(page + 1)}>Next</button>
-        </nav>
-      )}
+      <nav className="pager" aria-label="Book pages">
+        <button type="button" className="button" disabled={page === 1 || loading || !!error} onClick={() => onPageChange(page - 1)}>Previous</button>
+        <span>Page {page}{!loading && !error && ' of ' + pageCount}</span>
+        <button type="button" className="button" disabled={page >= pageCount || loading || !!error} onClick={() => onPageChange(page + 1)}>Next</button>
+      </nav>
     </>
   );
 }

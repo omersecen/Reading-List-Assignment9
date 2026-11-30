@@ -8,7 +8,7 @@ import BookList from './components/BookList.jsx';
 import ErrorMessage from './components/ErrorMessage.jsx';
 import ReadingStats from './components/ReadingStats.jsx';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 const initialFilters = { q: '', genre: '', author: '', read: '', sort: '', order: 'asc', page: 1 };
 
 export default function App() {
@@ -24,6 +24,7 @@ export default function App() {
   const [actionError, setActionError] = useState(null);
   const loading = result?.filters !== filters || result?.revision !== revision;
   const books = result?.filters === filters ? result.books : [];
+  const total = result?.filters === filters ? result.total : 0;
   const listError = loading ? '' : result.error;
   const authors = authorsResult?.authors ?? [];
   const authorsLoading = authorsResult?.revision !== authorRevision;
@@ -34,11 +35,17 @@ export default function App() {
 
     async function load() {
       try {
-        const books = await listBooks({ ...filters, limit: PAGE_SIZE }, signal);
-        if (!signal.aborted) setResult({ filters, revision, books, error: '' });
+        const { books, total } = await listBooks({ ...filters, limit: PAGE_SIZE }, signal);
+        if (signal.aborted) return;
+        const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (filters.page > lastPage) {
+          setFilters((current) => current === filters ? { ...current, page: lastPage } : current);
+          return;
+        }
+        setResult({ filters, revision, books, total, error: '' });
       } catch (error) {
         if (!signal.aborted && error.name !== 'AbortError') {
-          setResult({ filters, revision, books: [], error: error.message });
+          setResult({ filters, revision, books: [], total: 0, error: error.message });
         }
       }
     }
@@ -141,9 +148,6 @@ export default function App() {
     await changeBook(async () => {
       await deleteBook(book.id);
       if (editing?.id === book.id) setEditing(null);
-      if (filters.page > 1 && books.length === 1) {
-        setFilters((current) => current === filters ? { ...current, page: current.page - 1 } : current);
-      }
     });
   }
 
@@ -175,7 +179,7 @@ export default function App() {
               loading={loading}
               error={listError}
               page={filters.page}
-              pageSize={PAGE_SIZE}
+              pageCount={Math.max(1, Math.ceil(total / PAGE_SIZE))}
               onPageChange={(page) => setFilters((current) => ({ ...current, page }))}
               onRetry={refresh}
               onEdit={setEditing}
