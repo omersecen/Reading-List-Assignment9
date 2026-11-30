@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { genres } from '../genres.js';
 import ErrorMessage from './ErrorMessage.jsx';
 
+const currentYear = new Date().getFullYear();
+
 const blankBook = { title: '', author: '', year: '', genre: 'other', read: false, rating: '', tags: '' };
 
 export default function BookForm({ book, authors, saving, onSave, onCancel }) {
@@ -48,7 +50,7 @@ export default function BookForm({ book, authors, saving, onSave, onCancel }) {
           <div className="form-grid">
             <label>
               Year
-              <input type="number" value={draft.year} onChange={(event) => change('year', event.target.value)} min={1000} max={new Date().getFullYear()} step={1} required />
+              <input type="number" value={draft.year} onChange={(event) => change('year', event.target.value)} min={1000} max={currentYear} step={1} required />
             </label>
             <label>
               Genre

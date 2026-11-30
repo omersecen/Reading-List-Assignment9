@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import ErrorMessage from './ErrorMessage.jsx';
 
+const currentYear = new Date().getFullYear();
+
 export default function AuthorPanel({ authors, error, loading, saving, onAdd, onDelete, onRetry }) {
   const [name, setName] = useState('');
   const [born, setBorn] = useState('');
@@ -40,7 +42,7 @@ export default function AuthorPanel({ authors, error, loading, saving, onAdd, on
           </label>
           <label>
             Birth year (optional)
-            <input type="number" min={1000} max={new Date().getFullYear()} step={1} value={born} onChange={(event) => setBorn(event.target.value)} />
+            <input type="number" min={1000} max={currentYear} step={1} value={born} onChange={(event) => setBorn(event.target.value)} />
           </label>
           <div className="form-actions">
             <button type="submit" className="button primary">Add author</button>
