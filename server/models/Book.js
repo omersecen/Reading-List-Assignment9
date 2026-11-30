@@ -7,7 +7,17 @@ const bookSchema = new mongoose.Schema({
   title: {
     type: String, cast: false, trim: true, required: true, minlength: 1, maxlength: 100,
   },
-  author: { type: mongoose.Schema.Types.ObjectId, ref: 'Author', required: true },
+  author: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Author',
+    required: true,
+    cast(value) {
+      if (!mongoose.isObjectIdOrHexString(value)) {
+        throw new TypeError('Author must be an ObjectId or a 24-character hexadecimal string');
+      }
+      return typeof value === 'string' ? new mongoose.Types.ObjectId(value) : value;
+    },
+  },
   year: {
     type: Number,
     cast: false,
