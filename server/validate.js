@@ -1,11 +1,7 @@
-export const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'other'];
+import { RequestError } from './errors.js';
+export { RequestError } from './errors.js';
 
-export class RequestError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
+export const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'other'];
 
 export function positiveInteger(value) {
   if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
