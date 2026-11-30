@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { genres } from '../genres.js';
 import ErrorMessage from './ErrorMessage.jsx';
 
-const blankBook = { title: '', author: '', year: '', genre: '', read: false, rating: '' };
+const blankBook = { title: '', author: '', year: '', genre: 'other', read: false, rating: '', tags: '' };
 
 export default function BookForm({ book, authors, saving, onSave, onCancel }) {
-  const [draft, setDraft] = useState(() => book ? { ...book, author: book.author?.id ?? '', rating: book.rating ?? '' } : blankBook);
+  const [draft, setDraft] = useState(() => book ? { ...book, author: book.author?.id ?? '', rating: book.rating ?? '', tags: book.tags.join(', ') } : blankBook);
   const [error, setError] = useState(null);
   const titleInput = useRef(null);
 
@@ -21,8 +21,9 @@ export default function BookForm({ book, authors, saving, onSave, onCancel }) {
     event.preventDefault();
     setError(null);
     const { title, author, year, genre, read, rating } = draft;
+    const tags = draft.tags.split(',').map((tag) => tag.trim()).filter(Boolean);
     try {
-      await onSave({ title, author, year: Number(year), genre, read, rating: rating === '' ? null : Number(rating) });
+      await onSave({ title, author, year: Number(year), genre, read, rating: rating === '' ? null : Number(rating), tags });
     } catch (error) {
       setError(error);
     }
@@ -52,11 +53,14 @@ export default function BookForm({ book, authors, saving, onSave, onCancel }) {
             <label>
               Genre
               <select value={draft.genre} onChange={(event) => change('genre', event.target.value)} required>
-                <option value="" disabled>Choose genre</option>
                 {Object.entries(genres).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
           </div>
+          <label>
+            Tags (separate with commas)
+            <input value={draft.tags} onChange={(event) => change('tags', event.target.value)} />
+          </label>
           <label className="check-field">
             <input
               type="checkbox"

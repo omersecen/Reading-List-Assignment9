@@ -9,7 +9,7 @@ import ErrorMessage from './components/ErrorMessage.jsx';
 import ReadingStats from './components/ReadingStats.jsx';
 
 const PAGE_SIZE = 20;
-const initialFilters = { q: '', genre: '', read: '', sort: '', order: 'asc', page: 1 };
+const initialFilters = { q: '', genre: '', author: '', read: '', sort: '', order: 'asc', page: 1 };
 
 export default function App() {
   const [filters, setFilters] = useState(initialFilters);
@@ -110,6 +110,9 @@ export default function App() {
 
   async function removeAuthor(id) {
     await saveChange(() => deleteAuthor(id));
+    setFilters((current) => (
+      current.author === id ? { ...current, author: '', page: 1 } : current
+    ));
     refreshAuthors();
   }
 
@@ -163,6 +166,7 @@ export default function App() {
             <h2 id="library-heading">Your books</h2>
             <BookFilters
               filters={filters}
+              authors={authors}
               onChange={(name, value) => setFilters((current) => ({ ...current, [name]: value, page: 1 }))}
             />
             <ErrorMessage className="notice error" error={actionError} />

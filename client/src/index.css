@@ -41,7 +41,7 @@ h2 { font-weight: 500; font-size: 1.8rem; letter-spacing: -0.025em; }
 }
 .filter-panel {
   display: grid;
-  grid-template-columns: minmax(130px, 1.5fr) repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(130px, 1.5fr) repeat(5, minmax(0, 1fr));
   gap: 10px;
   padding: 14px;
   margin-block: 12px 14px;

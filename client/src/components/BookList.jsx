@@ -20,6 +20,7 @@ export default function BookList({ books, loading, error, page, pageSize, onPage
               <div className="book-details">
                 <h3 className="book-title">{book.title}</h3>
                 <p className="book-meta">{book.author?.name ?? 'Unknown author'} · {book.year} · {genres[book.genre]}</p>
+                {book.tags.length > 0 && <p className="book-meta">Tags: {book.tags.join(', ')}</p>}
               </div>
               <span className={book.read ? 'book-status is-read' : 'book-status'}>
                 {book.read ? 'Read' : 'Unread'}
