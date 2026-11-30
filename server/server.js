@@ -5,7 +5,7 @@ import Book from './models/Book.js';
 import { connectDatabase } from './database.js';
 import express from 'express';
 import cors from 'cors';
-import { getStats } from './booksStore.js';
+import { getStats } from './stats.js';
 import { handleError } from './errors.js';
 
 const app = express();
