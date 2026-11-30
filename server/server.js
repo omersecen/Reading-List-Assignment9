@@ -12,7 +12,11 @@ const app = express();
 const port = Number(process.env.PORT || 3000);
 const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
-app.use(cors({ origin: [clientOrigin], preflightContinue: true }));
+app.use(cors({
+  origin: [clientOrigin],
+  exposedHeaders: ['X-Total-Count', 'Location'],
+  preflightContinue: true,
+}));
 app.use(express.json());
 
 app.options(['/api/books', '/api/books/:id', '/api/authors', '/api/authors/:id', '/api/stats'], async (req, res) => {

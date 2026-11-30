@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { bookQuery } from './bookQuery.js';
 import { withAuthorWrites } from './authorWrites.js';
 import { bodyObject, objectId, RequestError } from './errors.js';
 import Author from './models/Author.js';
@@ -17,8 +18,12 @@ async function saveBook(book) {
 }
 
 router.get('/', async (req, res) => {
-  const books = await Book.find().populate('author', 'name');
-  return res.json(books);
+  const { filter, sort, skip, limit } = bookQuery(req.query);
+  const [books, total] = await Promise.all([
+    Book.find(filter).sort(sort).skip(skip).limit(limit).populate('author', 'name'),
+    Book.countDocuments(filter),
+  ]);
+  return res.set('X-Total-Count', String(total)).json(books);
 });
 
 router.get('/:id', async (req, res) => {
