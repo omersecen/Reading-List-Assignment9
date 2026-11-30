@@ -1,6 +1,11 @@
 services:
   mongo:
     image: mongo:8
+    # Keep the local instance usable on affected Docker Desktop kernels
+    # by leaving TCMalloc's per-CPU caches disabled.
+    environment:
+      GLIBC_TUNABLES: 'glibc.pthread.rseq=1'
+      MONGO_TCMALLOC_PER_CPU_CACHE_SIZE_BYTES: '0'
     ports:
       - '127.0.0.1:27017:27017'
     volumes:
