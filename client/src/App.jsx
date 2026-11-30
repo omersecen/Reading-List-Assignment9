@@ -3,6 +3,7 @@ import { createBook, deleteBook, getStats, listBooks, replaceBook, updateBook } 
 import BookFilters from './components/BookFilters.jsx';
 import BookForm from './components/BookForm.jsx';
 import BookList from './components/BookList.jsx';
+import ErrorMessage from './components/ErrorMessage.jsx';
 import ReadingStats from './components/ReadingStats.jsx';
 
 const PAGE_SIZE = 20;
@@ -16,7 +17,7 @@ export default function App() {
   const [editing, setEditing] = useState(null);
   const [formVersion, setFormVersion] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [actionError, setActionError] = useState('');
+  const [actionError, setActionError] = useState(null);
   const loading = result?.filters !== filters || result?.revision !== revision;
   const books = result?.filters === filters ? result.books : [];
   const listError = loading ? '' : result.error;
@@ -80,11 +81,11 @@ export default function App() {
   }
 
   async function changeBook(action) {
-    setActionError('');
+    setActionError(null);
     try {
       await saveChange(action);
     } catch (error) {
-      setActionError(error.message);
+      setActionError(error);
     }
   }
 
@@ -125,7 +126,7 @@ export default function App() {
               filters={filters}
               onChange={(name, value) => setFilters((current) => ({ ...current, [name]: value, page: 1 }))}
             />
-            {actionError && <p className="notice error" role="alert">{actionError}</p>}
+            <ErrorMessage className="notice error" error={actionError} />
             <BookList
               books={books}
               loading={loading}

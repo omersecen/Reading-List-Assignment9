@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { genres } from '../genres.js';
+import ErrorMessage from './ErrorMessage.jsx';
 
 const blankBook = { title: '', author: '', year: '', genre: '', read: false, rating: '' };
 
 export default function BookForm({ book, saving, onSave, onCancel }) {
   const [draft, setDraft] = useState(() => book ? { ...book, rating: book.rating ?? '' } : blankBook);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
   const titleInput = useRef(null);
 
   useEffect(() => {
@@ -18,12 +19,12 @@ export default function BookForm({ book, saving, onSave, onCancel }) {
 
   async function submit(event) {
     event.preventDefault();
-    setError('');
+    setError(null);
     const { title, author, year, genre, read, rating } = draft;
     try {
       await onSave({ title, author, year: Number(year), genre, read, rating: rating === '' ? null : Number(rating) });
     } catch (error) {
-      setError(error.message);
+      setError(error);
     }
   }
 
@@ -71,7 +72,7 @@ export default function BookForm({ book, saving, onSave, onCancel }) {
               {[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}
             </select>
           </label>
-          {error && <p className="error form-error" role="alert">{error}</p>}
+          <ErrorMessage className="error form-error" error={error} />
           <div className="form-actions">
             <button type="submit" className="button primary">{saving ? 'Saving…' : book ? 'Save changes' : 'Add book'}</button>
             {book && <button type="button" className="button" onClick={onCancel}>Cancel</button>}
