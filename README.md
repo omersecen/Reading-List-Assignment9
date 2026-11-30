@@ -1,377 +1,93 @@
 # Reading List
 
-Web Programming, Fall 2026 · Assignment 9
+Web Programming, Fall 2026, Assignment 10
 
-Reading List is a React app backed by an Express 5 REST API. The API starts with six books in memory. You can search, filter, sort, add, edit, rate and delete books, and see statistics for the collection.
+Reading List is a React app with an Express 5 API. MongoDB stores the books and authors. You can add authors, add and edit books, mark them as read, rate them, and filter or page through the list.
 
 ## Run locally
 
-Use Node.js 26 LTS and npm. Run the API and client in separate terminals.
+Use Node.js 26 LTS, npm, and Docker Compose. From the repository root, start MongoDB.
 
 ```sh
-# Terminal 1, from the repository root
+docker compose up -d
+```
+
+Run the server and client in separate terminals.
+
+```sh
+# API terminal, from the repository root
 cd server
 npm ci
+cp .env.example .env
+npm run seed
 npm start
 ```
 
 ```sh
-# Terminal 2, from the repository root
+# React terminal, from the repository root
 cd client
 npm ci
 cp .env.example .env
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). The API runs at `http://localhost:3000`. For server development, `npm run dev` starts Node in watch mode. To build the client, run `npm run build` in `client/` after setting up its `.env`.
+Open [http://localhost:5173](http://localhost:5173). The API runs on port 3000 and MongoDB listens on `127.0.0.1:27017`. In `server/`, `npm run dev` restarts the API when source files change. In `client/`, run `npm run lint` and `npm run build` to check the React project.
 
-| Variable | Default or example | Purpose |
+The seed command clears the two collections and adds five authors and eight books. Run it when you want to reset your local list. `docker compose down` stops the database container and keeps the data. Adding `-v` removes the named volume and its data.
+
+| Variable | File | Default or example |
 | --- | --- | --- |
-| `PORT` | `3000` | Express listening port |
-| `CLIENT_ORIGIN` | `http://localhost:5173` | Exact origin permitted by the API's CORS middleware |
-| `VITE_API_URL` | `http://localhost:3000` in `.env.example` | Express base URL, without `/api` |
+| `PORT` | `server/.env` | `3000` |
+| `CLIENT_ORIGIN` | `server/.env` | `http://localhost:5173` |
+| `MONGODB_URI` | `server/.env` | `mongodb://127.0.0.1:27017/readinglist` |
+| `VITE_API_URL` | `client/.env` | `http://localhost:3000` without `/api` |
 
-The scheme, hostname and port all form part of the origin. Open the client on the same origin configured in `CLIENT_ORIGIN`. If you change the client URL or the API port, update the corresponding variable and restart that process.
+The URL used to open Vite must match `CLIENT_ORIGIN`, including the host and port. Restart the corresponding process after changing an environment variable.
 
-## Files
+## File organization
 
-| Path | Purpose |
+| Path | Role |
 | --- | --- |
-| `server/server.js` | Express configuration, REST handlers and JSON errors |
-| `server/booksStore.js` | Seed books, asynchronous reads and writes, filtering and statistics |
-| `server/validate.js` | Manual validation and client-facing request errors |
-| `client/src/api/books.js` | Base URL, query strings, Fetch API and response parsing |
-| `client/src/App.jsx` | List and statistics requests plus mutation coordination |
-| `client/src/components/` | Book filters, book list, form and statistics panel |
-| `client/.env.example` | Local API URL example |
+| `compose.yaml` | MongoDB 8 service, loopback port and named data volume |
+| `server/server.js`, `server/database.js` | Express middleware and MongoDB startup |
+| `server/models/` | Mongoose schemas, indexes and the shared JSON transform |
+| `server/books.js`, `server/authors.js` | Book and author routes |
+| `server/authorWrites.js` | Coordinates reference checks and writes within the local server process |
+| `server/bookQuery.js`, `server/stats.js`, `server/errors.js` | List queries, statistics and JSON errors |
+| `server/seed.js` | Sample authors and books |
+| `client/src/api/` | Book and author requests through one Fetch helper |
+| `client/src/App.jsx`, `client/src/components/` | React state, forms, book list, filters and statistics |
 
-## API reference
+## API
 
 | Method | Path | Success |
 | --- | --- | --- |
-| `GET` | `/api/books` | `200` with the matching page of books |
-| `GET` | `/api/books/:id` | `200` with one book |
-| `POST` | `/api/books` | `201` with the created book and `Location` header |
-| `PUT` | `/api/books/:id` | `200` with the replacement |
-| `PATCH` | `/api/books/:id` | `200` with the updated book |
-| `DELETE` | `/api/books/:id` | `204` with an empty body |
-| `GET` | `/api/stats` | `200` with counts and average rating |
+| GET | `/api/books` | 200, matching books and the `X-Total-Count` header |
+| GET | `/api/books/:id` | 200, book with its author |
+| POST | `/api/books` | 201, book and a `Location` header |
+| PUT / PATCH | `/api/books/:id` | 200, saved book |
+| DELETE | `/api/books/:id` | 204 |
+| GET | `/api/authors`, `/api/authors/:id` | 200, sorted authors or one author |
+| POST | `/api/authors` | 201, author and a `Location` header |
+| PATCH | `/api/authors/:id` | 200, saved author |
+| DELETE | `/api/authors/:id` | 204 if the author has no books |
+| GET | `/api/stats` | 200, counts and average rating |
 
-The list accepts `q`, `genre`, `read`, `sort`, `order`, `limit` and `page` together. It defaults to ascending ID order and up to 50 results per page. The React client requests 20 per page. Unrated books appear last in either rating sort order.
+Use `title`, `author` (an author ID) and `year` to create or replace a book. Optional fields default to `genre: "other"`, `read: false`, `rating: null` and `tags: []`. PATCH keeps fields omitted from the body. To mark a rated book unread, send `{"read":false,"rating":null}` in one PATCH.
 
-For `POST` and `PUT`, send `title`, `author`, `year` and `genre`, plus `read` and `rating` when needed. Omitted `read` and `rating` default to `false` and `null`. `PATCH` preserves omitted fields. To mark a rated book unread, send both `read: false` and `rating: null` in the same patch.
+The list accepts `genre`, `read`, `author`, `tag`, `q`, `sort`, `order`, `limit` and `page` together. Search matches literal text in the title. By default, the API returns ten books per page in ascending `createdAt` order. `title`, `year` and `rating` are the other sort fields. When sorting by rating, unrated books come first in ascending order and last in descending order because MongoDB sorts BSON null below numbers. [MongoDB comparison order](https://www.mongodb.com/docs/manual/reference/bson-type-comparison-order/)
 
-## Reasoning questions
+## Self-study notes
 
-1. **Parameters.** The ID belongs in the path because `/api/books/2` identifies one resource. Genre and sorting describe how to present a collection, so they can be added to the list URL as query parameters. An ID in the query would turn it into a filter on `/api/books` and require deciding whether that collection route should still return an array.
-
-2. **Body parsing.** In a temporary server copy, `express.json()` was moved below the routes and the POST handler logged `req.body`. It was `undefined`, and the same valid JSON request returned `400 Bad Request` with the message asking for a JSON object. Express ran the route before it reached the parser.
-
-3. **One response.** On a temporary server copy, `return` was removed from the early `404` in the single-book handler. The client received the `404`, then the server logged `ERR_HTTP_HEADERS_SENT` when the handler continued into the success response. Returning immediately after the first response prevents the fall-through.
-
-4. **PUT and PATCH.** `PUT` replaced the author and genre for the entry for *The Book of Why*. Its request included its title, year, read flag and rating as part of the same replacement. The following `PATCH` sent just `read` and `rating`. The title, author, year and genre were preserved by the second request.
-
-5. **CORS.** The temporary API ran with `CLIENT_ORIGIN` set to `http://localhost:5999` and received a GET from the React page on port `5173`. Chrome reported that the response lacked `Access-Control-Allow-Origin` and Fetch rejected with `TypeError: Failed to fetch`. The temporary API's request log still recorded `GET /api/books`. Curl returned `200` for the same request because CORS controls browser access to cross-origin responses.
-
-6. **Validation.** Browser checks help people correct input before submitting, but callers can send an HTTP request directly or modify a request afterward. The server validates types, ranges, duplicate titles and authors, and the combined read/rating state before writing. This protects the collection even when there is no React form involved.
-
-7. **State.** A test book was created and an initial GET for its ID returned `200`. The process was then restarted on the same port. The same ID then returned `404`, and statistics showed the original six books. To preserve changes across restarts, the app would need durable storage such as a database or a file.
-
-## Self-study
-
-- `URLSearchParams` encodes individual values when it serializes the query, so text containing `&` or `+` stays within `q`. The API module passes raw values to `set` and serializes once. [MDN URLSearchParams](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams#percent_encoding)
-- `localeCompare` returns a negative, zero or positive comparison result. The store uses it for alphabetic sorting and applies the requested direction after deciding where unrated books belong. [MDN localeCompare](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/localeCompare)
-- Vite exposes variables with the `VITE_` prefix through `import.meta.env`. The client reads `VITE_API_URL` this way because the browser needs to know where to send requests. [Vite environment variables](https://vite.dev/guide/env-and-mode#env-variables)
-- Express provides `res.end()` to finish a response without data. DELETE uses `res.status(204).end()` and the API client returns without parsing JSON when it sees `204`. [Express 5 response API](https://expressjs.com/en/5x/api/response/#res.end)
-- Passing an `AbortSignal` to Fetch allows an effect cleanup to cancel a previous request. The list and statistics effects ignore the `AbortError` and check that the request is still active before storing a result. [MDN Fetch cancellation](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#canceling_a_request)
+- The compound index on `title` and `author` uses English collation at strength 2. This ignores letter case and still distinguishes accents. The duplicate curl test uses the same author and an uppercase version of an existing title. [MongoDB case-insensitive indexes](https://www.mongodb.com/docs/manual/core/index-case-insensitive/)
+- `isObjectIdOrHexString` accepts ObjectId values and 24-character hex strings. `isValidObjectId` also accepts several values Mongoose can cast, so the stricter helper is used for path IDs and the author filter. [Mongoose ObjectId helpers](https://mongoosejs.com/docs/api/mongoose.html#Mongoose.prototype.isObjectIdOrHexString())
+- For statistics, the server reads the three fields it uses and totals them in JavaScript. This keeps the calculation easy to follow for a small reading list. An aggregation with `$group` could do the count and average inside MongoDB for a larger collection. [MongoDB aggregation group](https://www.mongodb.com/docs/manual/reference/operator/aggregation/group/)
+- A temporary Mongoose debug callback logged one `books.find` and one `authors.find` for a ten-book populated query. A separate `countDocuments` in the actual list route supplies the paging header. [Mongoose debug option](https://mongoosejs.com/docs/api/mongoose.html#Mongoose.prototype.set()) [Mongoose populate](https://mongoosejs.com/docs/populate.html)
+- `lean()` returns plain JavaScript objects. In the scratch check, the lean result still had `_id`, while the document's `toJSON()` exposed `id`. The REST routes use Mongoose documents so the schema transform runs. [Mongoose lean queries](https://mongoosejs.com/docs/tutorials/lean.html)
+- `docker compose logs mongo` showed why the image initially exited on this machine. The Docker Desktop VM was using kernel `7.0.12-linuxkit`. The Compose service keeps the `mongo:8` image and disables TCMalloc's per-CPU caches for local development. A check against MongoDB 8.3.17 reported `usingPerCPUCaches: false`. [Docker Compose logs](https://docs.docker.com/reference/cli/docker/compose/logs/) [MongoDB kernel compatibility](https://www.mongodb.com/docs/manual/release-notes/8.0/)
 
 ## Challenges
 
-- Marking a rated book unread changes two fields. The client clears the rating in the same PATCH, and the server validates the merged result before saving.
-- Rapidly changing search inputs can leave requests in flight at the same time. During the browser test, a second search canceled a deliberately delayed request and kept the newer results.
-- Duplicate checks and immutable replacement have to use the store's current state. The store waits first, then validates and replaces data synchronously, so two simultaneous requests cannot both insert the same title and author.
-
-## Testing evidence
-
-The commands below ran against a fresh Node.js 26 LTS server on port 3000. The crash check used a temporary route, which was removed afterward.
-
-### Browser Network preflight
-
-The browser test opened the React app on `http://localhost:5173` in Chrome and added a book. In the browser's Network events, an `OPTIONS` request to `http://localhost:3000/api/books` preceded `POST /api/books`. The preflight returned `204 No Content` with these response headers.
-
-```text
-Access-Control-Allow-Origin: http://localhost:5173
-Access-Control-Allow-Methods: GET,HEAD,PUT,PATCH,POST,DELETE
-Access-Control-Allow-Headers: content-type
-Vary: Origin, Access-Control-Request-Headers
-```
-
-### `curl --include` transcripts
-
-#### List filtered by genre and read status, sorted by title
-
-```text
-$ curl --include --silent --show-error 'http://localhost:3000/api/books?genre=fantasy&read=true&sort=title&order=asc'
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 235
-ETag: W/"eb-dKFBZn7wsQNaKZFeh0JlarRbwrI"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-[{"id":6,"title":"A Wizard of Earthsea","author":"Ursula K. Le Guin","year":1968,"genre":"fantasy","read":true,"rating":null},{"id":2,"title":"The Hobbit","author":"J.R.R. Tolkien","year":1937,"genre":"fantasy","read":true,"rating":4}]
-```
-
-#### Get one book
-
-```text
-$ curl --include --silent --show-error http://localhost:3000/api/books/1
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 126
-ETag: W/"7e-FKb/RrXcFP+az5pnkH4h5uwbel8"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"id":1,"title":"The Left Hand of Darkness","author":"Ursula K. Le Guin","year":1969,"genre":"fiction","read":true,"rating":5}
-```
-
-#### Statistics before the changes
-
-```text
-$ curl --include --silent --show-error http://localhost:3000/api/stats
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 127
-ETag: W/"7f-n5l/h6xfk4eLI8GDcY8e16ypkDM"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"total":6,"read":4,"unread":2,"averageRating":4.7,"byGenre":{"fiction":1,"fantasy":2,"science":1,"history":1,"non-fiction":1}}
-```
-
-#### Create a book and check Location
-
-```text
-$ curl --include --silent --show-error -X POST -H 'Content-Type: application/json' --data '{"id":987,"title":"  The Book of Why  ","author":"Judea Pearl","year":2018,"genre":"science"}' http://localhost:3000/api/books
-HTTP/1.1 201 Created
-X-Powered-By: Express
-Vary: Origin
-Location: /api/books/7
-Content-Type: application/json; charset=utf-8
-Content-Length: 114
-ETag: W/"72-faf9o0cr9xIgQitsd/Y5hGt5tbA"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"id":7,"title":"The Book of Why","author":"Judea Pearl","year":2018,"genre":"science","read":false,"rating":null}
-```
-
-#### Reject a year outside the allowed range
-
-```text
-$ curl --include --silent --show-error -X POST -H 'Content-Type: application/json' --data '{"title":"Invalid Year","author":"Example Author","year":999,"genre":"other"}' http://localhost:3000/api/books
-HTTP/1.1 400 Bad Request
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 53
-ETag: W/"35-ADNQzWn8/THdZlEouaY9TSKAcq4"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"year must be an integer from 1000 to 2026"}
-```
-
-#### Reject a repeated query parameter
-
-```text
-$ curl --include --silent --show-error 'http://localhost:3000/api/books?genre=fiction&genre=history'
-HTTP/1.1 400 Bad Request
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 32
-ETag: W/"20-dxgBufFyOGtR1C9AwnQjHgeAmvs"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"Send genre only once"}
-```
-
-#### Get a missing book
-
-```text
-$ curl --include --silent --show-error http://localhost:3000/api/books/9999
-HTTP/1.1 404 Not Found
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 26
-ETag: W/"1a-9K7Ys+5Z9m3qczPTmMk82VGBL7g"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"Book not found"}
-```
-
-#### Reject a duplicate with different letter casing
-
-```text
-$ curl --include --silent --show-error -X POST -H 'Content-Type: application/json' --data '{"title":"the hobbit","author":"j.r.r. tolkien","year":1937,"genre":"fantasy"}' http://localhost:3000/api/books
-HTTP/1.1 409 Conflict
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 60
-ETag: W/"3c-YJy0XpDp5agPe/8cl8QkvyagI8A"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"A book with this title and author already exists"}
-```
-
-#### Replace the book with PUT
-
-```text
-$ curl --include --silent --show-error -X PUT -H 'Content-Type: application/json' --data '{"title":"The Book of Why","author":"Judea Pearl and Dana Mackenzie","year":2018,"genre":"non-fiction","read":false,"rating":null}' http://localhost:3000/api/books/7
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 137
-ETag: W/"89-IbeW3H7mT9TlvpWooqvWCkd2oWE"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"id":7,"title":"The Book of Why","author":"Judea Pearl and Dana Mackenzie","year":2018,"genre":"non-fiction","read":false,"rating":null}
-```
-
-#### Change only the read flag and rating with PATCH
-
-```text
-$ curl --include --silent --show-error -X PATCH -H 'Content-Type: application/json' --data '{"read":true,"rating":4}' http://localhost:3000/api/books/7
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 133
-ETag: W/"85-ObI82qsmSvO2pI2ftvujdZpIHQQ"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"id":7,"title":"The Book of Why","author":"Judea Pearl and Dana Mackenzie","year":2018,"genre":"non-fiction","read":true,"rating":4}
-```
-
-#### Statistics after the changes
-
-```text
-$ curl --include --silent --show-error http://localhost:3000/api/stats
-HTTP/1.1 200 OK
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 127
-ETag: W/"7f-rhsBzLzhknMgFRIMt8ehKDo9rHo"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"total":7,"read":5,"unread":2,"averageRating":4.5,"byGenre":{"fiction":1,"fantasy":2,"science":1,"history":1,"non-fiction":2}}
-```
-
-#### Delete the book with an empty response
-
-```text
-$ curl --include --silent --show-error -X DELETE http://localhost:3000/api/books/7
-HTTP/1.1 204 No Content
-X-Powered-By: Express
-Vary: Origin
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-```
-
-#### Repeat the delete
-
-```text
-$ curl --include --silent --show-error -X DELETE http://localhost:3000/api/books/7
-HTTP/1.1 404 Not Found
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 26
-ETag: W/"1a-9K7Ys+5Z9m3qczPTmMk82VGBL7g"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"Book not found"}
-```
-
-#### Reject malformed JSON as JSON
-
-```text
-$ curl --include --silent --show-error -X POST -H 'Content-Type: application/json' --data '{"title":' http://localhost:3000/api/books
-HTTP/1.1 400 Bad Request
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 50
-ETag: W/"32-6MZ7P8GjafPGz4SLpDN/qzoqJvc"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"Malformed JSON: check the request body"}
-```
-
-#### Return JSON for an unknown API route
-
-```text
-$ curl --include --silent --show-error http://localhost:3000/api/no-such-route
-HTTP/1.1 404 Not Found
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 21
-ETag: W/"15-bm7tJgu8FHlq5QU+Y6gDxOGPfRc"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"Not found"}
-```
-
-#### Forward a thrown async error to middleware
-
-```text
-$ curl --include --silent --show-error http://localhost:3000/api/crash
-HTTP/1.1 500 Internal Server Error
-X-Powered-By: Express
-Vary: Origin
-Content-Type: application/json; charset=utf-8
-Content-Length: 32
-ETag: W/"20-cI8B1wZuBEyTE5ClDvphKZx7wd0"
-Date: Tue, 24 Nov 2026 17:43:34 GMT
-Connection: keep-alive
-Keep-Alive: timeout=5
-
-{"error":"Something went wrong"}
-```
+- Changing `read` can invalidate the existing rating. The server validates the full document, and the React toggle clears the rating and marks the book unread in one request.
+- A full page of ten books can still be the last page. The UI uses the header count instead of the displayed row count to disable Next, and moves back when the current page disappears after a delete.
+- MongoDB stores an author ID on the book. The API populates that ID for reading and checks for existing books before allowing an author to be deleted.
