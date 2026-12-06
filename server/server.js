@@ -1,5 +1,5 @@
-import authors from './authors.js';
-import books from './books.js';
+import mountAuthors from './authors.js';
+import mountBooks from './books.js';
 import Author from './models/Author.js';
 import Book from './models/Book.js';
 import { connectDatabase } from './database.js';
@@ -23,9 +23,9 @@ app.options(['/api/books', '/api/books/:id', '/api/authors', '/api/authors/:id',
   return res.status(204).end();
 });
 
-app.use('/api/authors', authors);
+mountAuthors(app);
 
-app.use('/api/books', books);
+mountBooks(app);
 
 app.get('/api/stats', async (req, res) => res.json(await getStats()));
 
