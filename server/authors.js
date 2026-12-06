@@ -2,6 +2,7 @@ import { withAuthorWrites } from './authorWrites.js';
 import { bodyObject, RequestError } from './errors.js';
 import Author from './models/Author.js';
 import Book from './models/Book.js';
+import { requireRole } from './middleware/auth.js';
 import { validateId } from './middleware/request.js';
 
 
@@ -23,7 +24,7 @@ export default function mountAuthors(app) {
     return res.location('/api/authors/' + author.id).status(201).json(author);
   });
 
-  app.patch('/api/authors/:id', validateId, async (req, res) => {
+  app.patch('/api/authors/:id', requireRole('admin'), validateId, async (req, res) => {
     const author = await Author.findById(req.resourceId);
     if (!author) throw new RequestError(404, 'Author not found');
 
@@ -34,7 +35,7 @@ export default function mountAuthors(app) {
     return res.json(author);
   });
 
-  app.delete('/api/authors/:id', validateId, async (req, res) => {
+  app.delete('/api/authors/:id', requireRole('admin'), validateId, async (req, res) => {
     const id = req.resourceId;
     await withAuthorWrites(async () => {
       const author = await Author.findById(id);
