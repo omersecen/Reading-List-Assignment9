@@ -36,9 +36,9 @@ export function handleError(error, req, res, next) {
     return res.status(400).json({ error: 'Invalid value for ' + error.path });
   }
   if (error.code === 11000) {
-    const message = error.keyPattern?.name
-      ? 'An author with this name already exists'
-      : 'A book with this title and author already exists';
+    let message = 'A book with this title and author already exists';
+    if (error.keyPattern?.name) message = 'An author with this name already exists';
+    if (error.keyPattern?.email) message = 'An account with this email already exists';
     return res.status(409).json({ error: message });
   }
   if (error.type === 'entity.parse.failed') {
@@ -53,6 +53,6 @@ export function handleError(error, req, res, next) {
   if (error instanceof URIError && error.status === 400) {
     return res.status(400).json({ error: 'Malformed URL encoding' });
   }
-  console.error(error);
+  console.error('Request failed:', error.name, error.code ?? '');
   return res.status(500).json({ error: 'Something went wrong' });
 }
