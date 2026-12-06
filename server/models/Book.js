@@ -18,6 +18,7 @@ const bookSchema = new mongoose.Schema({
       return typeof value === 'string' ? new mongoose.Types.ObjectId(value) : value;
     },
   },
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
   year: {
     type: Number,
     cast: false,
@@ -50,9 +51,20 @@ const bookSchema = new mongoose.Schema({
   },
 }, { timestamps: true, strict: true, toJSON: { transform: toJSON } });
 
-bookSchema.index({ title: 1, author: 1 }, {
+bookSchema.index({ owner: 1, title: 1, author: 1 }, {
   unique: true,
   collation: { locale: 'en', strength: 2 },
 });
 
-export default mongoose.model('Book', bookSchema);
+const Book = mongoose.model('Book', bookSchema);
+
+export async function initBookIndexes() {
+  await Book.init();
+  const indexes = await Book.listIndexes();
+  const oldIndex = 'title_1_author_1';
+  if (indexes.some((index) => index.name === oldIndex)) {
+    await Book.cleanIndexes({ toDrop: [oldIndex] });
+  }
+}
+
+export default Book;

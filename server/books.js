@@ -19,22 +19,23 @@ async function saveBook(book) {
 export default function mountBooks(app) {
   app.get('/api/books', async (req, res) => {
     const { filter, sort, skip, limit } = bookQuery(req.query);
+    const ownedBooks = { ...filter, owner: req.user._id };
     const [books, total] = await Promise.all([
-      Book.find(filter).sort(sort).skip(skip).limit(limit).populate('author', 'name'),
-      Book.countDocuments(filter),
+      Book.find(ownedBooks).sort(sort).skip(skip).limit(limit).populate('author', 'name'),
+      Book.countDocuments(ownedBooks),
     ]);
     return res.set('X-Total-Count', String(total)).json(books);
   });
 
   app.get('/api/books/:id', validateId, async (req, res) => {
-    const book = await Book.findById(req.resourceId).populate('author', 'name');
+    const book = await Book.findOne({ _id: req.resourceId, owner: req.user._id }).populate('author', 'name');
     if (!book) throw new RequestError(404, 'Book not found');
     return res.json(book);
   });
 
   app.post('/api/books', async (req, res) => {
     const body = bodyObject(req.body);
-    const book = new Book();
+    const book = new Book({ owner: req.user._id });
     for (const field of fields) {
       if (Object.hasOwn(body, field)) book.set(field, body[field]);
     }
@@ -43,9 +44,9 @@ export default function mountBooks(app) {
   });
 
   async function changeBook(req, res) {
-    const id = req.resourceId;
+    const filter = { _id: req.resourceId, owner: req.user._id };
     const book = await withAuthorWrites(async () => {
-      const current = await Book.findById(id);
+      const current = await Book.findOne(filter);
       if (!current) throw new RequestError(404, 'Book not found');
       const body = bodyObject(req.body);
       const defaults = req.method === 'PUT' ? new Book() : null;
@@ -53,6 +54,7 @@ export default function mountBooks(app) {
         if (Object.hasOwn(body, field)) current.set(field, body[field]);
         else if (defaults) current.set(field, defaults.get(field));
       }
+      current.$where = { owner: req.user._id };
       return await saveBook(current);
     });
     return res.json(book);
@@ -62,8 +64,8 @@ export default function mountBooks(app) {
   app.patch('/api/books/:id', validateId, changeBook);
 
   app.delete('/api/books/:id', validateId, async (req, res) => {
-    const id = req.resourceId;
-    const removed = await withAuthorWrites(() => Book.findByIdAndDelete(id).exec());
+    const filter = { _id: req.resourceId, owner: req.user._id };
+    const removed = await withAuthorWrites(() => Book.findOneAndDelete(filter).exec());
     if (!removed) throw new RequestError(404, 'Book not found');
     return res.status(204).end();
   });

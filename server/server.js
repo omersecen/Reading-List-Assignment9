@@ -9,7 +9,7 @@ import { handleError } from './errors.js';
 import { requireAuth } from './middleware/auth.js';
 import { logRequest } from './middleware/request.js';
 import Author from './models/Author.js';
-import Book from './models/Book.js';
+import { initBookIndexes } from './models/Book.js';
 import User from './models/User.js';
 import { getStats } from './stats.js';
 
@@ -20,7 +20,7 @@ const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 try {
   const config = tokenConfig();
   await connectDatabase();
-  await Promise.all([Author.init(), Book.init(), User.init()]);
+  await Promise.all([Author.init(), initBookIndexes(), User.init()]);
 
   app.use(logRequest);
   app.use(cors({
@@ -36,7 +36,7 @@ try {
   app.get('/api/me', (req, res) => res.json(req.user));
   mountAuthors(app);
   mountBooks(app);
-  app.get('/api/stats', async (req, res) => res.json(await getStats()));
+  app.get('/api/stats', async (req, res) => res.json(await getStats(req.user._id)));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
   app.use(handleError);
