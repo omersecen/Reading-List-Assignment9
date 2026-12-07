@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import * as auth from './api/auth.js';
 import { setUnauthorizedHandler } from './api/request.js';
 import { getSession, saveSession } from './session.js';
 
-const AuthContext = createContext(null);
+import { AuthContext } from './useAuth.js';
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(getSession);
@@ -72,8 +72,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  return useContext(AuthContext);
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAuth } from '../AuthContext.jsx';
+import { useAuth } from '../useAuth.js';
 import { createAuthor, deleteAuthor, listAuthors, updateAuthor } from '../api/authors.js';
 import AuthorPanel from '../components/AuthorPanel.jsx';
 import { createBook, deleteBook, getStats, listBooks, replaceBook, updateBook } from '../api/books.js';

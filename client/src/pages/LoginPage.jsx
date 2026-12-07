@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../AuthContext.jsx';
+import { useAuth } from '../useAuth.js';
 import ErrorMessage from '../components/ErrorMessage.jsx';
 
 export default function LoginPage() {
