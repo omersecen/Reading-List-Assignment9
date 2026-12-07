@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import * as auth from './api/auth.js';
 import { setUnauthorizedHandler } from './api/request.js';
 import { getSession, saveSession } from './session.js';
-
 import { AuthContext } from './useAuth.js';
 
 export function AuthProvider({ children }) {
@@ -33,8 +32,8 @@ export function AuthProvider({ children }) {
           saveSession(current);
           setSession(current);
         }
-      } catch {
-        // The shared request helper clears a rejected token.
+      } catch (error) {
+        if (!signal.aborted && getSession()?.token === token) setNotice(error.message);
       } finally {
         if (!signal.aborted) setCheckedToken(token);
       }

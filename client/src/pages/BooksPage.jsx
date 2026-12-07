@@ -13,7 +13,7 @@ const PAGE_SIZE = 10;
 const initialFilters = { q: '', genre: '', author: '', read: '', sort: '', order: 'asc', page: 1 };
 
 export default function BooksPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, notice } = useAuth();
   const [filters, setFilters] = useState(initialFilters);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
@@ -173,6 +173,7 @@ export default function BooksPage() {
         </div>
       </header>
       <main className="container main-content">
+        {notice && <p className="notice error" role="alert">{notice}</p>}
         <ReadingStats
           stats={statsResult?.stats}
           error={statsResult?.revision === revision ? statsResult.error : ''}
