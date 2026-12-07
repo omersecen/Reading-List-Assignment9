@@ -141,3 +141,8 @@ input, select, .button {
 .author-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .author-list span { overflow-wrap: anywhere; }
 .author-status, .author-status .button, .side-panel > section > .form-error { margin-top: 10px; }
+
+.login-page { max-width: 420px; padding-block: 40px; }
+.login-page h1 { margin-bottom: 18px; }
+.signed-in { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 0.9rem; }
+.signed-in span { overflow-wrap: anywhere; }
