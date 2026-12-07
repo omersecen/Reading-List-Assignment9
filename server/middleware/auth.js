@@ -17,7 +17,9 @@ export function requireAuth(secret) {
       return next(error);
     }
 
-    if (!mongoose.isObjectIdOrHexString(payload?.sub)) return unauthorized(res);
+    if (!mongoose.isObjectIdOrHexString(payload?.sub) || !Number.isSafeInteger(payload.exp)) {
+      return unauthorized(res);
+    }
     try {
       const user = await User.findById(payload.sub);
       if (!user) return unauthorized(res);

@@ -63,7 +63,11 @@ export async function initBookIndexes() {
   const indexes = await Book.listIndexes();
   const oldIndex = 'title_1_author_1';
   if (indexes.some((index) => index.name === oldIndex)) {
-    await Book.cleanIndexes({ toDrop: [oldIndex] });
+    try {
+      await Book.cleanIndexes({ toDrop: [oldIndex] });
+    } catch (error) {
+      if (error.code !== 27) throw error;
+    }
   }
 }
 
