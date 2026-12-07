@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
+import { hashPassword } from './credentials.js';
 import { connectDatabase } from './database.js';
 import Author from './models/Author.js';
-import Book from './models/Book.js';
+import Book, { initBookIndexes } from './models/Book.js';
+import User from './models/User.js';
 
 const authors = [
   { name: 'Ursula K. Le Guin', born: 1929 },
@@ -23,19 +25,35 @@ const books = [
 ];
 
 try {
+  if (!process.env.SEED_PASSWORD) throw new Error('Set SEED_PASSWORD in server/.env.');
+  const accounts = [
+    { email: 'reader1@example.test', role: 'user' },
+    { email: 'reader2@example.test', role: 'user' },
+    { email: 'admin@example.test', role: 'admin' },
+  ];
+  const users = await Promise.all(accounts.map(async (account) => ({
+    ...account,
+    passwordHash: await hashPassword(process.env.SEED_PASSWORD),
+  })));
+
   await connectDatabase();
-  await Promise.all([Author.init(), Book.init()]);
+  await Promise.all([Author.init(), initBookIndexes(), User.init()]);
   await Book.deleteMany({});
   await Author.deleteMany({});
+  await User.deleteMany({});
+
+  const savedUsers = await User.insertMany(users);
 
   const savedAuthors = await Author.insertMany(authors);
-  const savedBooks = await Book.insertMany(books.map((book) => ({
+  const savedBooks = await Book.insertMany(books.map((book, index) => ({
     ...book,
     author: savedAuthors[book.author]._id,
+    owner: savedUsers[index < 5 ? 0 : 1]._id,
   })));
-  console.log('Seeded ' + savedAuthors.length + ' authors and ' + savedBooks.length + ' books.');
+  console.log('Seeded ' + savedUsers.length + ' users, ' + savedAuthors.length + ' authors and ' + savedBooks.length + ' books.');
 } catch (error) {
-  console.error('Could not seed the database:', error.message);
+  const message = !process.env.SEED_PASSWORD || error.status === 400 ? error.message : error.name;
+  console.error('Could not seed the database:', message);
   process.exitCode = 1;
 } finally {
   await mongoose.disconnect();
