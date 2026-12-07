@@ -21,6 +21,10 @@ export function objectId(value) {
   return value;
 }
 
+export function apiNotFound(req, res) {
+  return res.status(404).json({ error: 'Not found' });
+}
+
 export function handleError(error, req, res, next) {
   if (res.headersSent) return next(error);
   if (error instanceof RequestError) {

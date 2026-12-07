@@ -1,12 +1,12 @@
 import express from 'express';
-import cors from 'cors';
 import { loginHandler, register } from './authentication.js';
 import mountAuthors from './authors.js';
 import mountBooks from './books.js';
 import { tokenConfig } from './config.js';
 import { connectDatabase } from './database.js';
-import { handleError } from './errors.js';
+import { apiNotFound, handleError } from './errors.js';
 import { requireAuth } from './middleware/auth.js';
+import { mountCors } from './middleware/cors.js';
 import { logRequest } from './middleware/request.js';
 import Author from './models/Author.js';
 import { initBookIndexes } from './models/Book.js';
@@ -23,10 +23,7 @@ try {
   await Promise.all([Author.init(), initBookIndexes(), User.init()]);
 
   app.use(logRequest);
-  app.use(cors({
-    origin: [clientOrigin],
-    exposedHeaders: ['X-Total-Count', 'Location'],
-  }));
+  mountCors(app, clientOrigin);
   app.use(express.json());
 
   app.post('/api/auth/register', register);
@@ -38,7 +35,7 @@ try {
   mountBooks(app);
   app.get('/api/stats', async (req, res) => res.json(await getStats(req.user._id)));
 
-  app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+  app.use('/api', apiNotFound);
   app.use(handleError);
 
   app.listen(port, () => {
