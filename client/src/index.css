@@ -146,3 +146,4 @@ input, select, .button {
 .login-page h1 { margin-bottom: 18px; }
 .signed-in { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 0.9rem; }
 .signed-in span { overflow-wrap: anywhere; }
+.author-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../AuthContext.jsx';
-import { createAuthor, deleteAuthor, listAuthors } from '../api/authors.js';
+import { createAuthor, deleteAuthor, listAuthors, updateAuthor } from '../api/authors.js';
 import AuthorPanel from '../components/AuthorPanel.jsx';
 import { createBook, deleteBook, getStats, listBooks, replaceBook, updateBook } from '../api/books.js';
 import BookFilters from '../components/BookFilters.jsx';
@@ -117,6 +117,11 @@ export default function BooksPage() {
     refreshAuthors();
   }
 
+  async function editAuthor(id, fields) {
+    await saveChange(() => updateAuthor(id, fields));
+    refreshAuthors();
+  }
+
   async function removeAuthor(id) {
     await saveChange(() => deleteAuthor(id));
     setFilters((current) => (
@@ -211,7 +216,9 @@ export default function BooksPage() {
               error={authorsLoading ? null : authorsResult?.error}
               loading={authorsLoading}
               saving={saving}
+              admin={user.role === 'admin'}
               onAdd={addAuthor}
+              onEdit={editAuthor}
               onDelete={removeAuthor}
               onRetry={refreshAuthors}
             />

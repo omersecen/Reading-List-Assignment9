@@ -3,19 +3,34 @@ import ErrorMessage from './ErrorMessage.jsx';
 
 const currentYear = new Date().getFullYear();
 
-export default function AuthorPanel({ authors, error, loading, saving, onAdd, onDelete, onRetry }) {
+export default function AuthorPanel({ authors, error, loading, saving, admin, onAdd, onEdit, onDelete, onRetry }) {
   const [name, setName] = useState('');
   const [born, setBorn] = useState('');
   const [actionError, setActionError] = useState(null);
+  const [editingId, setEditingId] = useState(null);
 
-  async function addAuthor(event) {
+  function clearForm() {
+    setEditingId(null);
+    setName('');
+    setBorn('');
+    setActionError(null);
+  }
+
+  function startEdit(author) {
+    setEditingId(author.id);
+    setName(author.name);
+    setBorn(author.born ?? '');
+    setActionError(null);
+  }
+
+  async function submitAuthor(event) {
     event.preventDefault();
     setActionError(null);
     try {
       const fields = born === '' ? { name } : { name, born: Number(born) };
-      await onAdd(fields);
-      setName('');
-      setBorn('');
+      if (editingId) await onEdit(editingId, fields);
+      else await onAdd(fields);
+      clearForm();
     } catch (error) {
       setActionError(error);
     }
@@ -26,6 +41,7 @@ export default function AuthorPanel({ authors, error, loading, saving, onAdd, on
     setActionError(null);
     try {
       await onDelete(author.id);
+      if (editingId === author.id) clearForm();
     } catch (error) {
       setActionError(error);
     }
@@ -34,7 +50,7 @@ export default function AuthorPanel({ authors, error, loading, saving, onAdd, on
   return (
     <section className="form-panel" aria-labelledby="authors-heading">
       <h2 id="authors-heading">Authors</h2>
-      <form onSubmit={addAuthor}>
+      <form onSubmit={submitAuthor}>
         <fieldset disabled={saving}>
           <label>
             Name
@@ -45,7 +61,8 @@ export default function AuthorPanel({ authors, error, loading, saving, onAdd, on
             <input type="number" min={1000} max={currentYear} step={1} value={born} onChange={(event) => setBorn(event.target.value)} />
           </label>
           <div className="form-actions">
-            <button type="submit" className="button primary">Add author</button>
+            <button type="submit" className="button primary">{editingId ? 'Save author' : 'Add author'}</button>
+            {editingId && <button className="button" type="button" onClick={clearForm}>Cancel</button>}
           </div>
         </fieldset>
       </form>
@@ -63,9 +80,16 @@ export default function AuthorPanel({ authors, error, loading, saving, onAdd, on
           {authors.map((author) => (
             <li key={author.id}>
               <span>{author.name}</span>
-              <button className="button danger" type="button" disabled={saving || loading} onClick={() => removeAuthor(author)} aria-label={'Delete author ' + author.name}>
-                Delete
-              </button>
+              {admin && (
+                <div className="author-actions">
+                  <button className="button" type="button" disabled={saving || loading} onClick={() => startEdit(author)} aria-label={'Edit author ' + author.name}>
+                    Edit
+                  </button>
+                  <button className="button danger" type="button" disabled={saving || loading} onClick={() => removeAuthor(author)} aria-label={'Delete author ' + author.name}>
+                    Delete
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
