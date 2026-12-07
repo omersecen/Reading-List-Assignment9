@@ -28,7 +28,7 @@ npm run seed
 npm start
 ```
 
-Seeding resets the three collections. It creates five authors, eight books and the accounts `reader1@example.test`, `reader2@example.test` and `admin@example.test`, all using the password you set. You can skip seeding and register an account from the browser. To create or update an administrator by email, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the server environment, then run `npm run seed-admin` from the server folder. For server development, use `npm run dev`.
+Seeding resets the three collections. It creates five authors, eight books and the accounts `reader1@example.test`, `reader2@example.test` and `admin@example.test`, all using the password you set. You can skip seeding and register an account from the browser. To create or update an administrator by email, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the server environment, then run `npm run seed-admin` from the server folder. For server development, use `npm run dev`. Run `npm test` from the server folder to check preflight routing and request logging.
 
 In another terminal, from the repository root, start the client.
 
@@ -62,7 +62,7 @@ Use the same hostname and port in the browser and in `CLIENT_ORIGIN`. Restart th
 | `server/server.js` | Middleware order, public and protected routes, and startup |
 | `server/authentication.js`, `server/credentials.js`, `server/tokens.js` | Registration, login, bcrypt and JWT helpers |
 | `server/models/`, `server/bookQuery.js` | MongoDB schemas, indexes and book query options |
-| `server/middleware/`, `server/errors.js` | Logs, ID validation, authentication, role checks and JSON errors |
+| `server/middleware/`, `server/errors.js` | CORS, logs, ID validation, authentication, role checks and JSON errors |
 | `server/books.js`, `server/authors.js`, `server/stats.js` | Resource access and reader statistics |
 | `server/seed.js`, `server/seed-admin.js` | Demo data and administrator setup |
 | `client/src/AuthContext.jsx`, `client/src/session.js` | Session restoration and logout |
@@ -71,8 +71,8 @@ Use the same hostname and port in the browser and in `CLIENT_ORIGIN`. Restart th
 
 ## Middleware order
 
-1. The logger attaches a listener before anything can respond. It records the method, URL path, status and duration when the response finishes.
-2. CORS handles the browser's preflight before it reaches authentication.
+1. The logger attaches a listener before anything can respond. It records the method, URL with filters, status and duration when the response finishes. Query values with credential names are redacted.
+2. CORS handles preflights for known endpoints before authentication. An OPTIONS request to an unknown API path gets a JSON 404.
 3. `express.json()` parses JSON before the handlers and sends malformed requests to the error middleware.
 4. The public register and login routes run before the protected prefixes so readers can obtain a token.
 5. `requireAuth` covers `/api/me`, `/api/books`, `/api/authors` and `/api/stats` and loads the current user.
@@ -103,9 +103,9 @@ Books and stats are scoped to the signed-in user. A book owned by someone else r
 ## Reasoning questions
 
 1. **Order.** With CORS moved below authentication in a scratch server, Chrome’s first failed request was `OPTIONS /api/me`. The matching curl preflight returned 401 without `Access-Control-Allow-Origin`, and Chrome reported that the preflight was blocked. With CORS first, the OPTIONS request returned 204 and the browser could send the actual GET.
-2. **Hashing.** Bcrypt salts each hash and deliberately makes a password guess expensive. On this computer one run took 70.7 ms at cost 10 and 935.8 ms at cost 14, which was about 13 times longer. Increasing the cost slows repeated guesses and also increases the time and CPU used by each real login.
+2. **Hashing.** SHA-256 is designed to run quickly, which makes many password guesses cheap if hashes are stolen. Bcrypt salts each hash and makes a guess deliberately expensive. On this computer one run took 70.7 ms at cost 10 and 935.8 ms at cost 14, which was about 13 times longer. Increasing the cost slows repeated guesses and also increases the time and CPU used by each real login.
 3. **Tampering.** Changing only a valid token’s role from `user` to `admin` made `/api/me` return 401. The signature covers the payload, so verification rejected the edited bytes. In the same test, `jwt.decode` read `admin` from the payload because it just decodes the token, so its result cannot authorize a request.
-4. **Status codes.** `GET /api/me` without credentials returns 401 because the caller still needs to authenticate. A regular reader deleting an author returns 403 because the caller is identified but lacks that permission. A request for another reader’s book returns the same 404 as an absent book to keep the existence of that book private.
+4. **Status codes.** `GET /api/me` without a token returns 401 because the caller needs to sign in. A 403 would imply the caller was already identified, and a 404 would hide a route that the caller can use after signing in. A regular reader deleting an existing author gets 403 because their session is valid and the action needs an admin role, so neither a login challenge nor a missing-author reply fits. A request for another reader’s book returns 404 to keep its existence private, since the caller already has a valid token and 403 would reveal the book.
 5. **Login messages.** A wrong password and an unknown email returned the same 401 status, body, challenge and content headers. Five requests for each gave median times of 222.7 ms and 223.6 ms. The dummy hash makes the expensive work similar, while differences such as database lookup time, caching or stored bcrypt costs can still affect timing over many measurements.
 6. **Logout.** The old token still returned 200 when sent with curl after logging out in Chrome. Logout clears the copy in the browser, and a valid signed token remains usable until its expiry. Immediate invalidation would need server-side state such as a revocation list or an account token version checked on requests.
 7. **Token storage.** The client keeps the token and user in localStorage so a refresh can restore the session. JavaScript that runs through a cross-site scripting flaw could read that token. An HttpOnly cookie would stop page scripts from reading it, but the browser would attach the cookie automatically, so the server would need to address cross-site request forgery. [HttpOnly and SameSite cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)
